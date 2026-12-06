@@ -4,7 +4,8 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { HttpError } from './error.js';
 
-export const UPLOAD_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../uploads');
+// Where listing photos are saved. Set UPLOAD_DIR to a mounted volume on Railway/AWS so photos survive redeploys.
+export const UPLOAD_DIR = process.env.UPLOAD_DIR ? path.resolve(process.env.UPLOAD_DIR) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../uploads');
 
 const storage = multer.diskStorage({
   destination: UPLOAD_DIR,
