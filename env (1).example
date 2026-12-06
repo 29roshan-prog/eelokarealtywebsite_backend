@@ -1,0 +1,19 @@
+# Copy this file to .env and change the values
+PORT=5000
+MONGO_URI=mongodb://127.0.0.1:27017/eeloka
+
+# Long random string used to sign login tokens (change it!)
+JWT_SECRET=change-me-to-a-long-random-string
+
+# Admin login created by `npm run seed`
+ADMIN_EMAIL=admin@eeloka.com
+ADMIN_PASSWORD=Eeloka@2026
+
+# WhatsApp number that receives enquiries (country code, no +)
+WHATSAPP_NUMBER=919591188666
+
+# Where the React app runs (comma-separated). Used for CORS.
+CLIENT_URL=http://localhost:5173
+
+# Optional: folder for uploaded photos (e.g. a Railway volume mounted at /data/uploads)
+UPLOAD_DIR=
