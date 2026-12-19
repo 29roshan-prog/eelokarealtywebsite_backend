@@ -6,6 +6,7 @@ const settingSchema = new mongoose.Schema(
     whatsapp: String,
     agents: [String],
     notifyLister: { type: Boolean, default: true },
+    starterVersion: { type: Number, default: 0 }, // which batches of starter listings were added
   },
   { timestamps: true },
 );

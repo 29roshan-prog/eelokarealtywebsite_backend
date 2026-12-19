@@ -1,3 +1,4 @@
+import { cleanSpecs, TYPE_MAP, PROPERTY_TYPES, FACINGS, APPROVALS } from '../utils/specs.js';
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import Property from '../models/Property.js';
@@ -26,9 +27,14 @@ r.get('/properties', asyncHandler(async (req, res) => {
   const { purpose, q, types, beds, min, max, dev, newOnly, sort, featured, limit } = req.query;
   const f = { status: { $in: PUBLIC_STATUSES } };
   if (purpose === 'sale' || purpose === 'rent') f.purpose = purpose;
-  if (types) f.type = { $in: String(types).split(',').filter((t) => ['Apartment', 'Villa', 'Office', 'Plot'].includes(t)) };
+  if (types) f.type = { $in: String(types).split(',').filter((t) => PROPERTY_TYPES.includes(t)) };
+  if (req.query.facing) f.facing = { $in: String(req.query.facing).split(',').filter((x) => FACINGS.includes(x)) };
+  if (req.query.approval) f.approval = { $in: String(req.query.approval).split(',').filter((x) => APPROVALS.includes(x)) };
+  if (req.query.corner === '1') f.corner = true;
+  if (req.query.gated === '1') f.gated = true;
   if (Number(beds) > 0) f.beds = { $gte: Number(beds) };
   if (Number(min) > 0 || Number(max) > 0) {
+    f.priceOnRequest = { $ne: true }; // no number to compare against
     f.price = {};
     if (Number(min) > 0) f.price.$gte = Number(min);
     if (Number(max) > 0) f.price.$lte = Number(max);
@@ -40,10 +46,11 @@ r.get('/properties', asyncHandler(async (req, res) => {
   if (words.length) {
     f.$and = words.map((w) => {
       const rx = new RegExp(escapeRegex(w), 'i');
-      return { $or: [{ title: rx }, { locality: rx }, { city: rx }, { dev: rx }, { type: rx }] };
+      return { $or: [{ title: rx }, { locality: rx }, { city: rx }, { dev: rx }, { type: rx }, { approval: rx }, { facing: rx }] };
     });
   }
-  const sorts = { plh: { price: 1 }, phl: { price: -1 }, new: { createdAt: -1 }, area: { area: -1 } };
+  const sorts = { plh: { priceOnRequest: 1, price: 1 }, phl: { priceOnRequest: 1, price: -1 }, // "price on request" listings go last
+    new: { createdAt: -1 }, area: { area: -1 } };
   const items = await Property.find(f)
     .sort(sorts[sort] || { featured: -1, status: 1, createdAt: -1 })
     .limit(Math.min(Number(limit) || 200, 200))
@@ -99,7 +106,10 @@ r.post('/submissions', uploadPhotos, asyncHandler(async (req, res) => {
   const purpose = PURPOSES[b.purpose];
   if (!purpose) throw new HttpError(400, 'Choose whether the property is for sale or rent.');
   const area = Number(b.area), price = Number(b.price);
-  if (!(area > 50)) throw new HttpError(400, 'Enter the built-up area in square feet.');
+  const specs = cleanSpecs(b.specs);
+  const isPlot = TYPE_MAP[b.ptype] === 'Plot';
+  if (!(area > 50)) throw new HttpError(400, isPlot ? 'Enter the plot area in square feet.' : 'Enter the built-up area in square feet.');
+  if (isPlot && !specs.facing) throw new HttpError(400, 'Choose which direction the plot faces.');
   if (!(price > 0)) throw new HttpError(400, 'Enter the expected price.');
   const desc = need(b.desc, 'Add a short description.');
   if (desc.length < 30) throw new HttpError(400, 'Write at least 30 characters in the description.');
@@ -112,7 +122,7 @@ r.post('/submissions', uploadPhotos, asyncHandler(async (req, res) => {
     ref, purpose, category: clean(b.category, 40), ptype: need(b.ptype, 'Choose the property type.'), city: clean(b.city, 40) || 'Bangalore',
     locality: need(b.locality, 'Enter the locality or area.'), project: clean(b.project, 120), address: clean(b.address, 300), pincode: clean(b.pincode, 6),
     beds: clean(b.beds, 20), baths: clean(b.baths, 10), area, furnish: clean(b.furnish, 30), floor: clean(b.floor, 20), availability: clean(b.availability, 40),
-    price, maintenance: Number(b.maintenance) || 0, negotiable: b.negotiable === 'true', availableFrom: clean(b.availableFrom, 20), desc, amenities,
+    price, maintenance: Number(b.maintenance) || 0, negotiable: b.negotiable === 'true', availableFrom: clean(b.availableFrom, 20), desc, amenities, specs,
     photos: (req.files || []).map((f) => `/uploads/${f.filename}`),
     contact: { name: need(b.cname, 'Enter your name.'), phone, email: clean(b.cemail, 120), role: clean(b.crole, 40) || 'Owner' },
     source: { channel: cleanSource(b.source), utm: clean(b.utm, 60), referrer: clean(b.referrer, 120), device: cleanDevice(b.device) },

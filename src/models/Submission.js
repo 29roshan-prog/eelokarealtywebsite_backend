@@ -23,6 +23,7 @@ const submissionSchema = new mongoose.Schema(
     availableFrom: String,
     desc: { type: String, required: true },
     amenities: [String],
+    specs: { type: mongoose.Schema.Types.Mixed, default: {} }, // type-specific details: facing, approval, khata, plot size …
     photos: [String],
     contact: {
       name: { type: String, required: true },

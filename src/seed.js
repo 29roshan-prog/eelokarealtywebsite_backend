@@ -11,7 +11,7 @@ import Property from './models/Property.js';
 import Lead from './models/Lead.js';
 import Submission from './models/Submission.js';
 
-import { PROPERTIES } from './data/properties.js';
+import { CLIENT_PROJECTS_DEC26 } from './data/properties.js';
 
 function rng(seed) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -39,18 +39,22 @@ async function samples(props) {
   const subs = [
     ['sale', 'Residential', 'Apartment', 'Whitefield', 'Prestige Shantiniketan', '3', '3', 1680, 'Semi-furnished', 13500000, 'Ramesh Kulkarni', 'Owner', 'pending', 1],
     ['rent', 'Residential', 'Apartment', 'Koramangala', '', '2', '2', 1150, 'Fully furnished', 42000, 'Sunita Menon', 'Owner', 'pending', 0.4],
-    ['sale', 'Residential', 'Villa / House', 'Sarjapur Road', 'Adarsh Palm Retreat', '4', '4', 3400, 'Unfurnished', 32500000, 'Adarsh Developers', 'Builder / Developer', 'pending', 2.2],
+    ['sale', 'Residential', 'Villa', 'Sarjapur Road', 'Adarsh Palm Retreat', '4', '4', 3400, 'Unfurnished', 32500000, 'Adarsh Developers', 'Builder / Developer', 'pending', 2.2],
     ['rent', 'Commercial', 'Office Space', 'Indiranagar', '', 'Not applicable', '2', 2200, 'Fully furnished', 165000, 'Vivek Anand', 'Agent / Broker', 'pending', 3.1],
-    ['sale', 'Land / Plot', 'Plot', 'Devanahalli', 'Airport Green Meadows', 'Not applicable', '1', 2400, 'Unfurnished', 6800000, 'Lakshmi Narayan', 'Owner', 'pending', 5],
+    ['sale', 'Resale / owner property', 'Plot / Land', 'Devanahalli', 'Airport Green Meadows', 'Not applicable', '0', 2400, 'Unfurnished', 6800000, 'Lakshmi Narayan', 'Owner', 'pending', 5],
     ['sale', 'Residential', 'Apartment', 'Hebbal', 'Brigade Lakefront', '2', '2', 1240, 'Semi-furnished', 11200000, 'Asha Realtors', 'Agent / Broker', 'changes', 6],
     ['rent', 'Residential', 'Apartment', 'HSR Layout', '', '3', '2', 1500, 'Unfurnished', 38000, 'Mohan Das', 'Owner', 'rejected', 9],
   ];
   const descs = ['Corner unit with east-facing balconies, covered car park and 24-hour security. Close to schools, tech parks and the ring road.', 'Well-maintained home in a gated society with clubhouse, pool and power backup. Walking distance to cafes and the metro.'];
+  const SPECS = {
+    'Plot / Land': { plotArea: 2400, dimensions: '40 x 60', breadth: 40, length: 60, facing: 'East', roadWidth: 30, openSides: '2', corner: 'Yes', gated: 'Yes', boundaryWall: 'No', floorsAllowed: 'G+2', construction: 'No', approval: 'BIAAPA', khata: 'A-Khata (e-Khata)', ownership: 'Freehold', availability: 'Immediate', docs: ['Sale / title deed', 'Encumbrance certificate (EC)', 'Khata certificate & extract', 'Approved layout plan'] },
+    Villa: { plotArea: 2400, totalFloors: 'G+1', facing: 'North-East', gated: 'Yes', garden: 'Yes', lift: 'No', approval: 'BDA', khata: 'A-Khata (e-Khata)', ownership: 'Freehold', otherRooms: ['Pooja room', 'Study'], docs: ['Sale / title deed', 'Occupancy certificate (OC)'] },
+  };
   await Submission.insertMany(subs.map((x, i) => {
     const at = new Date(now - x[13] * DAY);
     return {
       ref: `EL-SMP${i}`, purpose: x[0], category: x[1], ptype: x[2], city: 'Bangalore', locality: x[3], project: x[4], beds: x[5], baths: x[6], area: x[7], furnish: x[8], price: x[9],
-      availability: 'Ready to move', negotiable: R() > 0.5, desc: pick(descs), amenities: ['Parking', 'Lift', 'Power backup', 'Security', 'Gym'].filter(() => R() > 0.35), photos: [],
+      availability: 'Ready to move', specs: SPECS[x[2]] || {}, negotiable: R() > 0.5, desc: pick(descs), amenities: ['Parking', 'Lift', 'Power backup', 'Security', 'Gym'].filter(() => R() > 0.35), photos: [],
       contact: { name: x[10], phone: `9${String(Math.floor(R() * 1e9)).padStart(9, '0')}`, email: '', role: x[11] }, source: { channel: pick(['Google', 'Direct', 'Instagram', 'Referral']) },
       status: x[12], history: [{ text: 'Submitted from the website', by: 'Lister', at }], sample: true, createdAt: at, updatedAt: at,
     };
@@ -65,8 +69,8 @@ async function run() {
   console.log(`✓ Admin login → ${config.adminEmail} / ${config.adminPassword}`);
   await Setting.findOneAndUpdate({ key: 'main' }, { $setOnInsert: { key: 'main', whatsapp: config.whatsapp, agents: ['Rahul Sharma', 'Priya Nair', 'Ankit Patel', 'Deepa Reddy'], notifyLister: true } }, { upsert: true });
   if ((await Property.countDocuments()) === 0) {
-    await Property.insertMany(PROPERTIES.map((p) => ({ city: 'Bangalore', status: 'live', ...p })));
-    console.log(`✓ Added ${PROPERTIES.length} properties`);
+    await Property.insertMany(CLIENT_PROJECTS_DEC26.map((p) => ({ city: 'Bangalore', status: 'live', ...p })));
+    console.log(`✓ Added ${CLIENT_PROJECTS_DEC26.length} properties`);
   } else console.log('• Properties already exist — left unchanged');
   if (process.argv.includes('--samples')) {
     await Lead.deleteMany({ sample: true });

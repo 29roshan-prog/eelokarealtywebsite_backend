@@ -9,7 +9,7 @@ export function fmtINR(n) {
   if (n >= 1e5) return `₹${+(n / 1e5).toFixed(2)} L`;
   return `₹${Math.round(n).toLocaleString('en-IN')}`;
 }
-export const priceLabel = (p) => fmtINR(p.price) + (p.purpose === 'rent' ? '/mo' : '');
+export const priceLabel = (p) => (p.priceOnRequest || !(p.price > 0) ? 'On request' : (p.priceMax > p.price ? `${fmtINR(p.price)}–${fmtINR(p.priceMax)}` : fmtINR(p.price)) + (p.purpose === 'rent' ? '/mo' : ''));
 
 export const SOURCES = ['Google', 'Instagram', 'Facebook', 'WhatsApp', 'LinkedIn', 'X', 'YouTube', 'Direct', 'Referral', 'Walk-in', 'Phone call', 'Referral partner'];
 export const cleanSource = (s) => (SOURCES.includes(s) ? s : 'Direct');

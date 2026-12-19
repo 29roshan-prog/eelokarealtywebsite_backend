@@ -1,3 +1,4 @@
+import { TYPE_MAP, searchFields } from '../utils/specs.js';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
@@ -118,7 +119,16 @@ r.patch('/submissions/:id/checks', asyncHandler(async (req, res) => {
   res.json({ item: s });
 }));
 
-const TYPE_MAP = { Apartment: 'Apartment', 'Villa / House': 'Villa', Plot: 'Plot', 'Office Space': 'Office', 'Shop / Retail': 'Office' };
+// "1,200 sq ft East-facing plot in Devanahalli", "4 BHK Villa in Sarjapur Road" …
+function autoTitle(s) {
+  const type = TYPE_MAP[s.ptype] || 'Apartment';
+  const sp = s.specs || {};
+  if (type === 'Plot') return `${Number(s.area).toLocaleString('en-IN')} sq ft ${sp.facing ? `${sp.facing}-facing ` : ''}plot in ${s.locality}`;
+  const bhk = s.beds && !/not/i.test(s.beds) ? `${s.beds} BHK ` : '';
+  const label = { Apartment: 'Apartment', Villa: 'Villa', House: 'Independent House', Office: 'Office Space', Shop: 'Shop' }[type];
+  return s.project ? `${bhk}${label} in ${s.project}` : `${bhk}${label} in ${s.locality}`;
+}
+
 const BADGE_COLOR = { 'Verified Listing': 'green', 'Verified Owner': 'green', 'RERA Registered': 'blue', 'New Launch': 'orange', 'Premium Listing': 'gold' };
 
 r.post('/submissions/:id/approve', asyncHandler(async (req, res) => {
@@ -128,9 +138,11 @@ r.post('/submissions/:id/approve', asyncHandler(async (req, res) => {
   const badge = BADGE_COLOR[b.badge] ? b.badge : 'Verified Listing';
   const owner = /owner/i.test(s.contact.role || '');
   const prop = await Property.create({
-    title: clean(b.title, 140) || s.project || `${s.beds && !/not/i.test(s.beds) ? `${s.beds} BHK ` : ''}${s.ptype} in ${s.locality}`,
+    title: clean(b.title, 140) || autoTitle(s),
     locality: s.locality, city: s.city, price: s.price, purpose: s.purpose, type: TYPE_MAP[s.ptype] || 'Apartment',
-    beds: parseInt(s.beds, 10) || 0, baths: parseInt(s.baths, 10) || 1, area: s.area,
+    beds: parseInt(s.beds, 10) || 0, baths: Number.isFinite(parseInt(s.baths, 10)) ? parseInt(s.baths, 10) : 1, area: s.area,
+    specs: { ...(s.specs || {}), ...(s.project ? { project: s.project } : {}) }, ...searchFields(s.specs || {}),
+    ...(TYPE_MAP[s.ptype] === 'Plot' ? { plotArea: s.area } : {}),
     dev: owner ? 'Private Owner' : s.contact.name, listedBy: { name: s.contact.name, role: s.contact.role, phone: s.contact.phone, email: s.contact.email },
     badge, badgeColor: BADGE_COLOR[badge], images: s.photos, amenities: s.amenities, desc: s.desc,
     agent: { name: clean(b.agent, 60) || 'Eeloka Team', company: b.agent ? 'Eeloka Verified Agent' : 'Eeloka Realty' },
@@ -207,7 +219,7 @@ r.patch('/properties/:id', asyncHandler(async (req, res) => {
   const b = req.body || {}, set = {};
   if (['live', 'paused', 'sold'].includes(b.status)) set.status = b.status;
   if (typeof b.featured === 'boolean') set.featured = b.featured;
-  if (b.price !== undefined && Number(b.price) > 0) set.price = Number(b.price);
+  if (b.price !== undefined && Number(b.price) > 0) { set.price = Number(b.price); set.priceOnRequest = false; }
   if (b.title !== undefined && clean(b.title)) set.title = clean(b.title, 140);
   if (b.badge && BADGE_COLOR[b.badge]) { set.badge = b.badge; set.badgeColor = BADGE_COLOR[b.badge]; set.isNewLaunch = b.badge === 'New Launch'; }
   if (set.status === 'sold') set.badgeColor = 'gray';
